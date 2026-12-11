@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zauberwürfel-Schule</title>
+<meta name="claude:search" content="Lern-App für Kinder zum Lösen des 3×3-Zauberwürfels nach der Anfängermethode Schicht für Schicht. Ein drehbarer 3D-Würfel macht jede Zugfolge in neun Leveln vor, mit Pfeilkarten statt Buchstaben, Vorlese-Taste, Sternen und einem freien Spielwürfel. Bunt, große Knöpfe, auf Deutsch.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* Plan: heller Himmel, weiße Karten, die sechs Würfelfarben als Akzente. Eine Spalte, großer Würfel oben, Text darunter. */
+:root{
+  --bg:#e6f2ff; --card:#ffffff; --ink:#1d2a44; --soft:#5b6b8c; --line:#c9dbf2;
+  --w:#ffffff; --y:#ffd21f; --g:#1fae54; --b:#2374e1; --o:#ff8c1a; --r:#e5322d; --off:#b4bdcc;
+  --display:"Baloo 2","Nunito",system-ui,sans-serif; --body:"Nunito",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-weight:600;font-size:18px;line-height:1.45;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+button:focus-visible{outline:4px solid var(--b);outline-offset:2px}
+#app{max-width:560px;margin:0 auto;padding:16px 16px 40px}
+[hidden]{display:none!important}
+
+/* Start */
+h1{font-family:var(--display);font-weight:800;font-size:2.1rem;line-height:1.1;margin:8px 0 4px;text-wrap:balance}
+.sub{color:var(--soft);margin:0 0 18px}
+.levels{display:grid;gap:12px}
+.lv{display:flex;align-items:center;gap:14px;text-align:left;background:var(--card);border-radius:20px;padding:12px 14px;box-shadow:0 4px 0 var(--line)}
+.lv:active{transform:translateY(3px);box-shadow:0 1px 0 var(--line)}
+.lv .num{flex:none;width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-family:var(--display);font-weight:800;font-size:1.6rem;border:3px solid var(--ink)}
+.lv .txt{flex:1;min-width:0}
+.lv b{display:block;font-family:var(--display);font-weight:800;font-size:1.25rem;line-height:1.15}
+.lv small{color:var(--soft);font-size:.92rem}
+.lv .star{flex:none;font-size:1.8rem;filter:grayscale(1);opacity:.3}
+.lv.done .star{filter:none;opacity:1}
+.free{margin-top:18px;width:100%;background:var(--ink);color:#fff;border-radius:20px;padding:14px;font-family:var(--display);font-weight:800;font-size:1.25rem}
+
+/* Lektion */
+.bar{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.back{flex:none;width:48px;height:48px;border-radius:50%;background:var(--card);font-size:1.5rem;font-weight:800;box-shadow:0 3px 0 var(--line)}
+.bar h2{flex:1;min-width:0;font-family:var(--display);font-weight:800;font-size:1.45rem;line-height:1.1;margin:0}
+.dots{display:flex;gap:6px}
+.dots i{width:12px;height:12px;border-radius:50%;background:var(--line)}
+.dots i.on{background:var(--b)}
+.stage{position:relative;perspective:1100px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.cube{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d}
+.cube .pivot{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d}
+.cubie{position:absolute;width:var(--S);height:var(--S);left:calc(var(--S)/-2);top:calc(var(--S)/-2);transform-style:preserve-3d}
+.f{position:absolute;inset:0;background:#141a28;backface-visibility:hidden;display:grid}
+.f::after{content:"";margin:7%;border-radius:16%;background:var(--c,transparent)}
+.f.px{transform:rotateY(90deg) translateZ(var(--h))}.f.nx{transform:rotateY(-90deg) translateZ(var(--h))}
+.f.py{transform:rotateX(90deg) translateZ(var(--h))}.f.ny{transform:rotateX(-90deg) translateZ(var(--h))}
+.f.pz{transform:translateZ(var(--h))}.f.nz{transform:rotateY(180deg) translateZ(var(--h))}
+.hint{position:absolute;right:4px;bottom:0;font-size:.8rem;color:var(--soft)}
+.bubble{position:relative;background:var(--card);border-radius:22px;padding:14px 62px 14px 16px;font-size:1.1rem;font-weight:800;box-shadow:0 4px 0 var(--line);min-height:72px;margin-top:8px}
+.bubble p{margin:0 0 6px}.bubble p:last-child{margin:0}
+.say{position:absolute;right:10px;top:10px;width:46px;height:46px;border-radius:50%;background:var(--y);font-size:1.4rem;border:3px solid var(--ink)}
+.shapes{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}
+.shape{text-align:center;font-size:.85rem;color:var(--soft)}
+.shape div{display:grid;grid-template-columns:repeat(3,16px);gap:2px;padding:3px;background:var(--ink);border-radius:6px;margin-bottom:2px}
+.shape i{width:16px;height:16px;border-radius:3px;background:var(--off)}.shape i.y{background:var(--y)}
+.strip{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.mv{width:68px;background:var(--card);border-radius:14px;padding:6px 4px 5px;text-align:center;font-size:.72rem;line-height:1.1;font-weight:800;border:3px solid transparent;position:relative}
+.mv svg{display:block;margin:0 auto 3px}
+.mv.now{border-color:var(--ink);background:#fff6c9;transform:scale(1.06)}
+.mv.past{opacity:.4}
+.grp{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px;border:3px dashed var(--b);border-radius:20px;width:100%}
+.times{font-family:var(--display);font-weight:800;font-size:1.3rem;color:var(--b);margin-left:auto;padding:0 6px}
+.mv .x2{position:absolute;right:4px;top:3px;background:var(--r);color:#fff;border-radius:8px;padding:1px 5px;font-size:.72rem}
+button.mv{box-shadow:0 3px 0 var(--line)}
+.ctl{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+.btn{flex:1;min-width:96px;border-radius:18px;padding:12px 10px;font-family:var(--display);font-weight:800;font-size:1.15rem;background:var(--card);box-shadow:0 4px 0 var(--line)}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--line)}
+.btn.go{background:var(--g);color:#fff;box-shadow:0 4px 0 #14803c}
+.btn.next{background:var(--b);color:#fff;box-shadow:0 4px 0 #174fa0}
+.btn.small{flex:none;min-width:0;padding:12px 14px}
+.nav{display:flex;gap:10px;margin-top:16px}
+#confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+.win{position:fixed;inset:0;background:rgba(29,42,68,.82);display:grid;place-items:center;padding:20px;z-index:5}
+.win div{background:var(--card);border-radius:28px;padding:26px 22px;text-align:center;max-width:380px}
+.win .big{font-size:4rem;line-height:1}
+.win h2{font-family:var(--display);font-weight:800;font-size:1.8rem;line-height:1.1;margin:8px 0}
+</style>
+</head>
+<body>
+<div id="app">
+  <section id="home">
+    <h1>Zauberwürfel-Schule</h1>
+    <p class="sub">Schritt für Schritt zum gelösten Würfel. Nimm deinen Würfel in die Hand und mach mit!</p>
+    <div class="levels" id="levels"></div>
+    <button class="free" id="openPlay">Spielwürfel zum Ausprobieren</button>
+  </section>
+
+  <section id="lesson" hidden>
+    <div class="bar"><button class="back" id="backL" aria-label="Zurück zur Übersicht">←</button><h2 id="lTitle"></h2><div class="dots" id="dots"></div></div>
+    <div class="bubble"><div id="text"></div><button class="say" id="say" aria-label="Vorlesen">🔊</button></div>
+    <div class="stage" id="stageL"><div class="cube"></div><span class="hint">Mit dem Finger drehen</span></div>
+    <div class="strip" id="strip"></div>
+    <div class="ctl" id="ctl">
+      <button class="btn go" id="playBtn">▶ Zeig es mir</button>
+      <button class="btn" id="stepBtn">Ein Schritt</button>
+      <button class="btn small" id="resetBtn" aria-label="Von vorne">↺</button>
+      <button class="btn small" id="slowBtn" aria-label="Langsam oder schnell">🐢</button>
+    </div>
+    <div class="nav"><button class="btn" id="prevBtn">Zurück</button><button class="btn next" id="nextBtn">Weiter</button></div>
+  </section>
+
+  <section id="play" hidden>
+    <div class="bar"><button class="back" id="backP" aria-label="Zurück zur Übersicht">←</button><h2>Spielwürfel</h2></div>
+    <div class="stage" id="stageP"><div class="cube"></div><span class="hint">Mit dem Finger drehen</span></div>
+    <div class="strip" id="pad"></div>
+    <div class="ctl"><button class="btn go" id="mixBtn">Mischen</button><button class="btn" id="newBtn">Neuer Würfel</button></div>
+  </section>
+</div>
+<div class="win" id="win" hidden><div><p class="big" id="winIcon">⭐</p><h2 id="winTitle"></h2><p id="winText"></p><button class="btn next" id="winBtn">Weiter</button></div></div>
+<canvas id="confetti"></canvas>
+<script>
+// ---------- Würfel-Logik ----------
+const FACE_COL = { '1,0,0':'o', '-1,0,0':'r', '0,1,0':'y', '0,-1,0':'w', '0,0,1':'g', '0,0,-1':'b' };
+const MOVES = {
+  R:[0,[1],-1], L:[0,[-1],1], U:[1,[1],-1], D:[1,[-1],1], F:[2,[1],-1], B:[2,[-1],1],
+  y:[1,[-1,0,1],-1], x:[0,[-1,0,1],-1]
+};
+function rotVec(v, axis, dir){
+  const [x,y,z] = v;
+  if(axis===0) return dir>0 ? [x,-z,y] : [x,z,-y];
+  if(axis===1) return dir>0 ? [z,y,-x] : [-z,y,x];
+  return dir>0 ? [-y,x,z] : [y,-x,z];
+}
+function parseMove(m){
+  const base = MOVES[m[0]]; let dir = base[2], times = 1;
+  if(m.endsWith("'")) dir = -dir;
+  if(m.endsWith('2')) times = 2;
+  return { axis:base[0], layers:base[1], dir, times };
+}
+function newCube(mask){
+  const cubies = [];
+  for(let x=-1;x<=1;x++) for(let y=-1;y<=1;y++) for(let z=-1;z<=1;z++){
+    const st = [];
+    [[x,0,0],[0,y,0],[0,0,z]].forEach(d=>{ if(d[0]||d[1]||d[2]) st.push({ d, c:FACE_COL[d.join(',')] }); });
+    const h=[x,y,z];
+    cubies.push({ p:[x,y,z], h, st, on: mask ? !!mask(h) : true });
+  }
+  return cubies;
+}
+function applyMove(cubies, m){
+  const mv = parseMove(m);
+  for(let t=0;t<mv.times;t++) cubies.forEach(c=>{
+    if(mv.layers.includes(c.p[mv.axis])){
+      c.p = rotVec(c.p, mv.axis, mv.dir);
+      c.st.forEach(s=>{ s.d = rotVec(s.d, mv.axis, mv.dir); });
+    }
+  });
+}
+function applySeq(cubies, seq){ seq.forEach(m=>applyMove(cubies,m)); return cubies; }
+function inv(seq){ return seq.slice().reverse().map(m=> m.endsWith('2') ? m : (m.endsWith("'") ? m[0] : m+"'")); }
+function S(str){ return str.trim().split(/\s+/).filter(Boolean); }
+function rep(str,n){ let a=[]; for(let i=0;i<n;i++) a=a.concat(S(str)); return a; }
+
+// Masken (Heimat-Position h = [x,y,z]; Weiß unten y=-1, Gelb oben y=1)
+const zeros = h => h.filter(v=>v===0).length;
+const MASK = {
+  blume: h => zeros(h)===2 || (zeros(h)===1 && h[1]===-1),
+  ecken: h => zeros(h)===2 || h[1]===-1,
+  mitte: h => zeros(h)===2 || h[1]<=0,
+  kreuz: h => zeros(h)>=1 || h[1]<=0,
+  kanten: h => zeros(h)===1,
+  eckenNur: h => zeros(h)===0,
+  alles: null
+};
+
+// ---------- Lektionen ----------
+const SPELL = "R U R' U'", DOWN = "R' D' R D";
+const A_R = S("U R U' R' U' F' U F"), A_L = S("U' L' U L U F U' F'");
+const A5 = S("F R U R' U' F'"), SU = S("R U R' U R U2 R' U"), A7 = S("U R U' L' U R' U' L");
+const S8a = rep(DOWN,2), S8b = ['U'].concat(rep(DOWN,4), ["U'"]), S8 = S8a.concat(S8b);
+const DZ = S("F2 R2 B2 L2");
+const LEVELS = [
+ { name:"Dein Würfel", sub:"Mitten, Kanten, Ecken", cards:[
+  { mask:'mitten', t:["Das ist dein Würfel. Die Mitten bleiben immer an ihrem Platz.","Halte Gelb nach oben. Dann ist Weiß unten."] },
+  { mask:'kanten', t:["Das sind die Kanten. Jede Kante hat zwei Farben."] },
+  { mask:'eckenNur', t:["Das sind die Ecken. Jede Ecke hat drei Farben."] },
+  { kind:'try', t:["Tipp auf eine Karte und schau, was passiert.","Dreh deinen echten Würfel genauso mit."] }
+ ]},
+ { name:"Die Blume", sub:"Vier weiße Blätter", cards:[
+  { mask:'blume', setup:DZ, t:["Halte Gelb nach oben.","Dein Ziel ist eine Blume: gelbe Mitte und vier weiße Blätter."] },
+  { mask:'blume', pre:DZ, demo:S("R L F2 U R2"), t:["Such die weißen Kanten. Dreh sie nach oben zur gelben Mitte.","Die Farben an der Seite sind noch egal. Probier einfach aus!"] },
+  { mask:'blume', pre:DZ, demo:S("U R"), t:["Pass auf! Schieb kein Blatt wieder weg.","Dreh oben zuerst einen freien Platz hin."] }
+ ]},
+ { name:"Das weiße Kreuz", sub:"Weiß kommt nach unten", cards:[
+  { mask:'blume', below:true, t:["Jetzt kommt das Weiß nach unten.","Dein Ziel: ein weißes Kreuz. Die Farben an der Seite passen zu den Mitten."] },
+  { mask:'blume', demo:S("U F2 y U F2 y F2 y U F2"), t:["Schau ein Blatt an. Dreh oben, bis seine Seitenfarbe zur Mitte passt.","Dann dreh diese Seite zweimal. Mach das mit allen vier Blättern."] }
+ ]},
+ { name:"Weiße Ecken", sub:"Der Zauberspruch", cards:[
+  { mask:'ecken', below:true, t:["Dein Ziel: Die ganze weiße Seite ist fertig."] },
+  { mask:'ecken', demo:['U'].concat(S(SPELL)), t:["Such oben eine Ecke mit Weiß. Dreh oben, bis sie zwischen ihren zwei anderen Farben steht. Halte sie vorne rechts.","Jetzt der Zauberspruch: rechts hoch, oben nach links, rechts runter, oben nach rechts."] },
+  { mask:'ecken', g:[[S(SPELL),3]], t:["Sitzt die Ecke noch nicht richtig?","Dann mach den Zauberspruch nochmal. Und nochmal, bis sie passt."] },
+  { mask:'ecken', setup:rep(SPELL,2), demo:S(SPELL), t:["Steckt eine weiße Ecke unten falsch? Halte sie vorne rechts.","Ein Zauberspruch holt sie nach oben."] }
+ ]},
+ { name:"Die Mitte", sub:"Die zweite Reihe", cards:[
+  { mask:'mitte', t:["Dein Ziel: Die zwei unteren Reihen sind fertig."] },
+  { mask:'mitte', demo:A_R, t:["Such oben eine Kante ohne Gelb. Dreh oben, bis ihre vordere Farbe zur Mitte passt.","Passt die obere Farbe zur rechten Mitte? Dann geht die Kante nach rechts."] },
+  { mask:'mitte', demo:A_L, t:["Passt die obere Farbe zur linken Mitte?","Dann geht die Kante nach links."] },
+  { mask:'mitte', setup:A_R.concat(['U2'],A_R), demo:A_R, t:["Steckt eine Kante in der Mitte falsch? Halte sie vorne rechts.","Mach die Zugfolge für rechts. Dann ist sie wieder oben."] }
+ ]},
+ { name:"Das gelbe Kreuz", sub:"Punkt, Winkel, Strich", cards:[
+  { mask:'kreuz', kind:'shapes', setup:inv(SU.concat(A7,S8)), t:["Schau oben nur auf die gelben Kanten.","Siehst du einen Punkt, einen Winkel, einen Strich oder schon das Kreuz?"] },
+  { mask:'kreuz', pre:inv(SU.concat(A7,S8)), demo:A5, t:["Strich: Halte ihn quer.","Dann: vorne drehen, Zauberspruch, vorne zurück."] },
+  { mask:'kreuz', pre:inv(SU.concat(A7,S8)), demo:A5.concat(A5), t:["Winkel: Halte ihn hinten links. Mach die Zugfolge.","Jetzt hast du einen Strich. Dann noch einmal!"] },
+  { mask:'kreuz', pre:inv(SU.concat(A7,S8)), demo:A5.concat(['U2'],A5,A5), t:["Punkt: Mach die Zugfolge einmal. Dann hast du einen Winkel.","Dreh ihn nach hinten links und mach weiter."] }
+ ]},
+ { name:"Gelbe Kanten", sub:"Die Seiten passen", cards:[
+  { mask:'kreuz', setup:inv(A7.concat(S8)), t:["Dein Ziel: Die gelben Kanten passen auch an der Seite zu ihren Mitten.","Passen schon alle vier? Dann weiter zum nächsten Level."] },
+  { mask:'kreuz', pre:inv(A7.concat(S8)), demo:SU, t:["Dreh oben, bis zwei Kanten zu ihren Mitten passen. Halte die beiden hinten und rechts.","Dann diese Zugfolge."] },
+  { mask:'kreuz', setup:inv(A7.concat(S8)), t:["Passen nur zwei Kanten, die sich gegenüber liegen?","Mach die Zugfolge einmal. Dann schau neu."] }
+ ]},
+ { name:"Gelbe Ecken finden", sub:"Jede Ecke an ihren Platz", cards:[
+  { setup:inv(A7.concat(S8)), t:["Such eine gelbe Ecke am richtigen Platz. Ihre drei Farben passen zu den drei Mitten daneben.","Sie darf verdreht sein."] },
+  { pre:inv(S8), demo:A7, t:["Halte diese Ecke vorne rechts. Mach die Zugfolge.","Sind noch nicht alle Ecken am Platz? Dann nochmal."] },
+  { setup:inv(S8), t:["Keine Ecke am richtigen Platz?","Mach die Zugfolge einmal. Dann findest du eine."] }
+ ]},
+ { name:"Gelbe Ecken drehen", sub:"Der letzte Schritt", cards:[
+  { setup:inv(S8), t:["Letzter Schritt! Halte eine Ecke vorne rechts, bei der Gelb nicht oben ist."] },
+  { pre:inv(S8b), g:[[S(DOWN),2]], t:["Rechts runter, unten nach links, rechts hoch, unten nach rechts. Wiederhole das, bis Gelb oben ist.","Der Würfel sieht jetzt durcheinander aus. Keine Angst, das gehört so!"] },
+  { g:[[['U'],1],[S(DOWN),4],[["U'"],1]], t:["Ganz wichtig: Jetzt nur oben drehen, bis die nächste falsche Ecke vorne rechts ist. Nicht den ganzen Würfel drehen!","Dann wieder die Zugfolge. Am Ende oben drehen. Fertig!"] }
+ ]}
+];
+MASK.mitten = h => zeros(h)===2;
+
+// ---------- Zugkarten ----------
+const LABEL = { R:"Rechts hoch", "R'":"Rechts runter", R2:"Rechts zweimal", L:"Links runter", "L'":"Links hoch", L2:"Links zweimal",
+  U:"Oben nach links", "U'":"Oben nach rechts", U2:"Oben zweimal", D:"Unten nach rechts", "D'":"Unten nach links", D2:"Unten zweimal",
+  F:"Vorne rechtsrum", "F'":"Vorne linksrum", F2:"Vorne zweimal", B:"Hinten drehen", "B'":"Hinten drehen", B2:"Hinten zweimal",
+  y:"Ganzen Würfel drehen", "y'":"Ganzen Würfel drehen" };
+function arrow(x1,y1,x2,y2){
+  const a=Math.atan2(y2-y1,x2-x1), hx=x2-9*Math.cos(a), hy=y2-9*Math.sin(a), px=5*Math.sin(a), py=-5*Math.cos(a);
+  return `<line x1="${x1}" y1="${y1}" x2="${hx}" y2="${hy}" stroke="#1d2a44" stroke-width="4" stroke-linecap="round"/><polygon points="${x2},${y2} ${hx+px},${hy+py} ${hx-px},${hy-py}" fill="#1d2a44"/>`;
+}
+function icon(m){
+  const b=m[0], pr=m.endsWith("'"); let cells='', ar='';
+  for(let r=0;r<3;r++) for(let c=0;c<3;c++){
+    const on = (b==='R'&&c===2)||(b==='L'&&c===0)||(b==='U'&&r===0)||(b==='D'&&r===2)||b==='F'||b==='y'||b==='B';
+    cells += `<rect x="${3+c*14}" y="${3+r*14}" width="12" height="12" rx="3" fill="${on?'#ffd21f':'#c9dbf2'}"/>`;
+  }
+  const up=x=>arrow(x,40,x,6), dn=x=>arrow(x,6,x,40), le=y=>arrow(40,y,6,y), ri=y=>arrow(6,y,40,y);
+  if(b==='R') ar = pr?dn(37):up(37);
+  else if(b==='L') ar = pr?up(9):dn(9);
+  else if(b==='U') ar = pr?ri(9):le(9);
+  else if(b==='D') ar = pr?le(37):ri(37);
+  else if(b==='y') ar = pr?ri(9)+ri(23)+ri(37):le(9)+le(23)+le(37);
+  else { const cw = (b==='F') !== pr;
+    ar = cw ? `<path d="M11 27 A13 13 0 1 1 30 33" fill="none" stroke="#1d2a44" stroke-width="4" stroke-linecap="round"/><polygon points="24,39 33,27 36,38" fill="#1d2a44"/>`
+            : `<path d="M35 27 A13 13 0 1 0 16 33" fill="none" stroke="#1d2a44" stroke-width="4" stroke-linecap="round"/><polygon points="22,39 13,27 10,38" fill="#1d2a44"/>`; }
+  return `<svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true">${cells}${ar}</svg>${m.endsWith('2')?'<span class="x2">2×</span>':''}${LABEL[m]||m}`;
+}
+
+// ---------- 3D-Ansicht ----------
+const DIRS = [['px',[1,0,0]],['nx',[-1,0,0]],['py',[0,1,0]],['ny',[0,-1,0]],['pz',[0,0,1]],['nz',[0,0,-1]]];
+class View{
+  constructor(stage){
+    this.stage=stage; this.cube=stage.querySelector('.cube'); this.rx=-26; this.ry=-36; this.ver=0; this.q=Promise.resolve(); this.cubies=[];
+    let last=null;
+    stage.addEventListener('pointerdown',e=>{ last=[e.clientX,e.clientY]; try{stage.setPointerCapture(e.pointerId);}catch(_){} });
+    stage.addEventListener('pointermove',e=>{ if(!last) return; this.ry+=(e.clientX-last[0])*.5; this.rx=Math.max(-80,Math.min(80,this.rx-(e.clientY-last[1])*.5)); last=[e.clientX,e.clientY]; this.cam(); });
+    const end=()=>{ last=null; }; stage.addEventListener('pointerup',end); stage.addEventListener('pointercancel',end);
+    window.addEventListener('resize',()=>this.size());
+  }
+  size(){
+    const w=this.stage.clientWidth||320; this.S=Math.round(Math.max(34,Math.min(62,w/6.4)));
+    this.stage.style.height=Math.round(this.S*5.3)+'px';
+    this.cube.style.setProperty('--S',this.S+'px'); this.cube.style.setProperty('--h',(this.S/2)+'px'); this.render();
+  }
+  cam(){ this.cube.style.transform=`rotateX(${this.rx}deg) rotateY(${this.ry}deg)`; }
+  look(below){ this.rx=below?30:-26; this.ry=-36; this.cam(); }
+  set(cubies){
+    this.ver++; this.q=Promise.resolve(); this.cubies=cubies; this.cube.innerHTML='';
+    cubies.forEach(c=>{ const el=document.createElement('div'); el.className='cubie'; c.el=el; c.fs={};
+      DIRS.forEach(([cls])=>{ const f=document.createElement('div'); f.className='f '+cls; el.appendChild(f); c.fs[cls]=f; });
+      this.cube.appendChild(el); });
+    this.size(); this.cam();
+  }
+  render(){
+    const S=this.S; this.cubies.forEach(c=>{
+      c.el.style.transform=`translate3d(${c.p[0]*S}px,${-c.p[1]*S}px,${c.p[2]*S}px)`;
+      DIRS.forEach(([cls,d])=>{ const s=c.st.find(s=>s.d[0]===d[0]&&s.d[1]===d[1]&&s.d[2]===d[2]);
+        c.fs[cls].style.setProperty('--c', s ? `var(--${c.on?s.c:'off'})` : 'transparent'); });
+    });
+  }
+  animate(m,ms){
+    const ver=this.ver, mv=parseMove(m), ang=mv.dir*90*mv.times;
+    const tf = mv.axis===0 ? `rotateX(${-ang}deg)` : mv.axis===1 ? `rotateY(${ang}deg)` : `rotateZ(${-ang}deg)`;
+    const piv=document.createElement('div'); piv.className='pivot'; this.cube.appendChild(piv);
+    const part=this.cubies.filter(c=>mv.layers.includes(c.p[mv.axis])); part.forEach(c=>piv.appendChild(c.el));
+    piv.style.transition=`transform ${ms}ms ease-in-out`; piv.getBoundingClientRect(); piv.style.transform=tf;
+    return new Promise(res=>setTimeout(()=>{
+      if(ver!==this.ver) return res(false);
+      applyMove(this.cubies,m); part.forEach(c=>this.cube.appendChild(c.el)); piv.remove(); this.render(); res(true);
+    }, ms+30));
+  }
+  queue(m,ms){ const ver=this.ver; this.q=this.q.then(()=> ver===this.ver ? this.animate(m,ms||280) : false); return this.q; }
+}
+
+// ---------- App ----------
+const $=id=>document.getElementById(id);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let done=[]; try{ done=JSON.parse(localStorage.getItem('zw-done')||'[]'); }catch(e){}
+const saveDone=()=>{ try{ localStorage.setItem('zw-done',JSON.stringify(done)); }catch(e){} };
+const TILE=['w','y','o','g','b','r','y','o','g'];
+function drawHome(){
+  $('levels').innerHTML = LEVELS.map((l,i)=>`<button class="lv ${done.includes(i)?'done':''}" data-i="${i}"><span class="num" style="background:var(--${TILE[i]});color:${'bgr'.includes(TILE[i])?'#fff':'var(--ink)'}">${i||'★'}</span><span class="txt"><b>${l.name}</b><small>${l.sub}</small></span><span class="star" aria-label="${done.includes(i)?'geschafft':'noch offen'}">⭐</span></button>`).join('');
+}
+function show(id){ ['home','lesson','play'].forEach(s=>$(s).hidden = s!==id); window.scrollTo(0,0); try{speechSynthesis.cancel();}catch(e){} }
+$('levels').addEventListener('click',e=>{ const b=e.target.closest('.lv'); if(b) openLevel(+b.dataset.i); });
+
+const vL=new View($('stageL')), vP=new View($('stageP'));
+let lv=0, cd=0, pos=0, playing=false, busy=false, gen=0, slow=false, demo=[];
+LEVELS.forEach(l=>l.cards.forEach(c=>{ if(c.g) c.demo=[].concat(...c.g.map(([s,n])=>[].concat(...Array(n).fill(s)))); else if(c.demo) c.g=[[c.demo,1]]; }));
+let map=[];
+function startState(c){
+  const cu=newCube(MASK[c.mask||'alles']);
+  return applySeq(cu, c.setup || (c.pre||[]).concat(inv(c.demo||[])));
+}
+function openLevel(i){ lv=i; show('lesson'); showCard(0); }
+function showCard(j){
+  gen++; playing=false; busy=false; cd=j; pos=0;
+  const L=LEVELS[lv], c=L.cards[j]; demo=c.demo||[];
+  $('lTitle').textContent=(lv?('Level '+lv+': '):'')+L.name;
+  $('dots').innerHTML=L.cards.map((_,k)=>`<i class="${k===j?'on':''}"></i>`).join('');
+  let html=c.t.map(p=>`<p>${p}</p>`).join('');
+  if(c.kind==='shapes') html+=`<div class="shapes">${[['Punkt','000010000'],['Winkel','010110000'],['Strich','000111000'],['Kreuz','010111010']].map(([n,b])=>`<span class="shape"><div>${[...b].map(v=>`<i class="${v==='1'?'y':''}"></i>`).join('')}</div>${n}</span>`).join('')}</div>`;
+  $('text').innerHTML=html;
+  vL.set(startState(c)); vL.look(c.below);
+  const strip=$('strip');
+  if(c.kind==='try') strip.innerHTML=["R","R'","U","U'","L","L'","F","F'","D","D'"].map(m=>`<button class="mv" data-m="${m}">${icon(m)}</button>`).join('');
+  else { map=[]; let k=0;
+    strip.innerHTML=(c.g||[]).map(([s,n],gi)=>{ for(let r=0;r<n;r++) s.forEach((_,i)=>map.push({k:k+i,gi,r,n}));
+      const h=s.map(m=>`<div class="mv">${icon(m)}</div>`).join(''); k+=s.length;
+      return n>1 ? `<div class="grp">${h}<span class="times" data-g="${gi}" data-n="${n}">${n}×</span></div>` : h; }).join(''); }
+  $('ctl').hidden=!demo.length;
+  $('prevBtn').hidden = j===0;
+  $('nextBtn').textContent = j===L.cards.length-1 ? 'Geschafft! ⭐' : 'Weiter';
+  mark();
+}
+function mark(){
+  if(demo.length){ const cur=map[Math.min(pos,demo.length-1)], fin=pos>=demo.length;
+    $('strip').querySelectorAll('.mv').forEach((el,k)=>{ el.classList.toggle('now',!fin&&k===cur.k&&(playing||busy)); el.classList.toggle('past',fin||k<cur.k); });
+    $('strip').querySelectorAll('.times').forEach(el=>{ const gi=+el.dataset.g, n=el.dataset.n; el.textContent = (!fin&&pos>0&&cur.gi===gi) ? `${cur.r+1} von ${n}` : `${n}×`; }); }
+  $('playBtn').textContent = playing ? '⏸ Pause' : (pos>=demo.length&&demo.length ? '↺ Nochmal' : '▶ Zeig es mir');
+}
+function resetCard(){ const g=++gen; playing=false; busy=false; pos=0; vL.set(startState(LEVELS[lv].cards[cd])); mark(); return g; }
+async function doStep(g){
+  if(busy||pos>=demo.length) return; busy=true; mark();
+  const ok=await vL.animate(demo[pos], slow?900:480);
+  if(g!==gen||!ok) return; pos++; busy=false; mark();
+}
+$('playBtn').onclick=async()=>{
+  if(playing){ playing=false; mark(); return; }
+  if(busy) return;
+  if(pos>=demo.length) resetCard();
+  const g=gen; playing=true; mark();
+  while(playing&&g===gen&&pos<demo.length){ await doStep(g); if(g!==gen) return; await sleep(slow?500:220); }
+  if(g===gen){ playing=false; mark(); }
+};
+$('stepBtn').onclick=()=>{ if(playing){ playing=false; mark(); return; } if(pos>=demo.length) resetCard(); else doStep(gen); };
+$('resetBtn').onclick=()=>resetCard();
+$('slowBtn').onclick=()=>{ slow=!slow; $('slowBtn').textContent=slow?'🐇':'🐢'; };
+$('strip').addEventListener('click',e=>{ const b=e.target.closest('button.mv'); if(b) vL.queue(b.dataset.m); });
+$('prevBtn').onclick=()=>showCard(cd-1);
+$('nextBtn').onclick=()=>{
+  const L=LEVELS[lv]; if(cd<L.cards.length-1) return showCard(cd+1);
+  if(!done.includes(lv)){ done.push(lv); saveDone(); }
+  const last = lv===LEVELS.length-1;
+  $('winIcon').textContent = last?'🏆':'⭐';
+  $('winTitle').textContent = last?'Du hast den Würfel gelöst!':'Level geschafft!';
+  $('winText').textContent = last?'Stark! Jetzt misch ihn und lös ihn gleich nochmal.':'Übe den Schritt an deinem Würfel. Dann geht es weiter.';
+  $('winBtn').textContent = last?'Zur Übersicht':'Nächstes Level';
+  $('win').hidden=false; confetti();
+};
+$('winBtn').onclick=()=>{ $('win').hidden=true; drawHome(); if(lv<LEVELS.length-1) openLevel(lv+1); else show('home'); };
+$('backL').onclick=()=>{ gen++; playing=false; drawHome(); show('home'); };
+$('backP').onclick=()=>show('home');
+if(!('speechSynthesis' in window)) $('say').hidden=true;
+$('say').onclick=()=>{ try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(LEVELS[lv].cards[cd].t.join(' ')); u.lang='de-DE'; u.rate=.88; speechSynthesis.speak(u); }catch(e){} };
+
+// Spielwürfel
+const PAD=["R","R'","L","L'","U","U'","D","D'","F","F'","y","y'"];
+$('pad').innerHTML=PAD.map(m=>`<button class="mv" data-m="${m}">${icon(m)}</button>`).join('');
+$('pad').addEventListener('click',e=>{ const b=e.target.closest('button.mv'); if(b) vP.queue(b.dataset.m); });
+$('openPlay').onclick=()=>{ show('play'); vP.set(newCube()); vP.look(false); };
+$('newBtn').onclick=()=>{ vP.set(newCube()); };
+$('mixBtn').onclick=()=>{ const f=['R','L','U','D','F','B'], s=['',"'",'2']; let last='';
+  for(let i=0;i<18;i++){ let a; do{ a=f[Math.floor(Math.random()*6)]; }while(a===last); last=a; vP.queue(a+s[Math.floor(Math.random()*3)],110); } };
+
+// Konfetti
+function confetti(){
+  const c=$('confetti'), x=c.getContext('2d'); c.width=innerWidth; c.height=innerHeight;
+  const cols=['#ffd21f','#1fae54','#2374e1','#ff8c1a','#e5322d','#ffffff'];
+  const P=Array.from({length:110},()=>({x:Math.random()*c.width,y:-20-Math.random()*c.height*.4,v:2+Math.random()*4,w:(Math.random()-.5)*2,s:7+Math.random()*8,c:cols[Math.floor(Math.random()*6)],r:Math.random()*6}));
+  const t0=performance.now();
+  (function tick(t){ x.clearRect(0,0,c.width,c.height); if(t-t0>2600) return;
+    P.forEach(p=>{ p.y+=p.v; p.x+=p.w; p.r+=.1; x.save(); x.translate(p.x,p.y); x.rotate(p.r); x.fillStyle=p.c; x.fillRect(-p.s/2,-p.s/2,p.s,p.s*.6); x.restore(); });
+    requestAnimationFrame(tick); })(t0);
+}
+drawHome();
+</script>
+</body>
+</html>
