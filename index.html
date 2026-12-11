@@ -56,6 +56,9 @@ h1{font-family:var(--display);font-weight:800;font-size:2.1rem;line-height:1.1;m
 .f.pz{transform:translateZ(var(--h))}.f.nz{transform:rotateY(180deg) translateZ(var(--h))}
 .hint{position:absolute;right:4px;bottom:0;font-size:.8rem;color:var(--soft)}
 .bubble{position:relative;background:var(--card);border-radius:22px;padding:14px 62px 14px 16px;font-size:1.1rem;font-weight:800;box-shadow:0 4px 0 var(--line);min-height:72px;margin-top:8px}
+.tag{display:inline-block;background:var(--ink);color:#fff;border-radius:10px;padding:1px 10px;font-size:.8rem;margin-bottom:6px}
+.tag:empty{display:none}
+.ex{position:absolute;left:0;top:4px;background:var(--y);border:2px solid var(--ink);border-radius:12px;padding:2px 10px;font-size:.8rem;font-weight:800}
 .bubble p{margin:0 0 6px}.bubble p:last-child{margin:0}
 .say{position:absolute;right:10px;top:10px;width:46px;height:46px;border-radius:50%;background:var(--y);font-size:1.4rem;border:3px solid var(--ink)}
 .shapes{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}
@@ -97,7 +100,7 @@ button.mv{box-shadow:0 3px 0 var(--line)}
   <section id="lesson" hidden>
     <div class="bar"><button class="back" id="backL" aria-label="Zurück zur Übersicht">←</button><h2 id="lTitle"></h2><div class="dots" id="dots"></div></div>
     <div class="bubble"><div id="text"></div><button class="say" id="say" aria-label="Vorlesen">🔊</button></div>
-    <div class="stage" id="stageL"><div class="cube"></div><span class="hint">Mit dem Finger drehen</span></div>
+    <div class="stage" id="stageL"><div class="cube"></div><span class="hint">Mit dem Finger drehen</span><span class="ex" id="exBadge">Beispiel. Dein Würfel sieht anders aus.</span></div>
     <div class="strip" id="strip"></div>
     <div class="ctl" id="ctl">
       <button class="btn go" id="playBtn">▶ Zeig es mir</button>
@@ -178,54 +181,76 @@ const A_R = S("U R U' R' U' F' U F"), A_L = S("U' L' U L U F U' F'");
 const A5 = S("F R U R' U' F'"), SU = S("R U R' U R U2 R' U"), A7 = S("U R U' L' U R' U' L");
 const S8a = rep(DOWN,2), S8b = ['U'].concat(rep(DOWN,4), ["U'"]), S8 = S8a.concat(S8b);
 const DZ = S("F2 R2 B2 L2");
+const only = (...hs) => h => zeros(h)===2 || hs.some(x=>x[0]===h[0]&&x[1]===h[1]&&x[2]===h[2]);
+const W_G=[0,-1,1], W_O=[1,-1,0], C_WGO=[1,-1,1], E_GO=[1,0,1], C_YGO=[1,1,1];
+const LL = inv(SU.concat(A7,S8)), LL7 = inv(A7.concat(S8));
 const LEVELS = [
  { name:"Dein Würfel", sub:"Mitten, Kanten, Ecken", cards:[
-  { mask:'mitten', t:["Das ist dein Würfel. Die Mitten bleiben immer an ihrem Platz.","Halte Gelb nach oben. Dann ist Weiß unten."] },
-  { mask:'kanten', t:["Das sind die Kanten. Jede Kante hat zwei Farben."] },
-  { mask:'eckenNur', t:["Das sind die Ecken. Jede Ecke hat drei Farben."] },
-  { kind:'try', t:["Tipp auf eine Karte und schau, was passiert.","Dreh deinen echten Würfel genauso mit."] }
+  { tag:'Schau', mask:'mitten', t:["Das ist dein Würfel. Jede Seite hat eine Mitte. Die Mitten bleiben immer an ihrem Platz.","Die Mitte sagt dir, welche Farbe auf diese Seite gehört. Wo die grüne Mitte ist, wird später alles grün."] },
+  { tag:'Schau', mask:'mitten', t:["Halte Gelb immer nach oben. Dann ist Weiß unten.","So hältst du den Würfel die ganze Zeit."] },
+  { tag:'Schau', mask:'kanten', t:["Das sind die Kanten. Jede Kante hat zwei Farben.","Eine Kante bleibt immer eine Kante. Sie kann nie in eine Ecke rutschen."] },
+  { tag:'Schau', mask:'eckenNur', t:["Das sind die Ecken. Jede Ecke hat drei Farben."] },
+  { tag:'Probier', kind:'try', t:["Tipp auf eine Karte und schau, was passiert.","Dreh deinen echten Würfel genauso mit. Die gelben Felder auf der Karte zeigen, welche Reihe sich dreht."] }
  ]},
  { name:"Die Blume", sub:"Vier weiße Blätter", cards:[
-  { mask:'blume', setup:DZ, t:["Halte Gelb nach oben.","Dein Ziel ist eine Blume: gelbe Mitte und vier weiße Blätter."] },
-  { mask:'blume', pre:DZ, demo:S("R L F2 U R2"), t:["Such die weißen Kanten. Dreh sie nach oben zur gelben Mitte.","Die Farben an der Seite sind noch egal. Probier einfach aus!"] },
-  { mask:'blume', pre:DZ, demo:S("U R"), t:["Pass auf! Schieb kein Blatt wieder weg.","Dreh oben zuerst einen freien Platz hin."] }
+  { tag:'Ziel', mask:'blume', setup:DZ, t:["Halte Gelb nach oben.","Dein Ziel ist eine Blume: gelbe Mitte und vier weiße Blätter. Die Farben an der Seite sind noch egal."] },
+  { tag:'Suchen', mask:'blume', setup:DZ.concat(inv(S("R L F2 U R2"))), t:["Such auf deinem Würfel die vier weißen Kanten. Eine Kante hat zwei Farben: Weiß und noch eine.","Weiße Ecken haben drei Farben. Die brauchst du jetzt nicht. Dreh den Würfel in der Hand und schau überall nach."] },
+  { tag:'Fall 1', mask:only(W_O), pre:DZ, demo:['R'], t:["Die weiße Kante steckt in der mittleren Reihe?","Schau auf ihre zweite Farbe. Dreh die Seite, auf der die zweite Farbe ist, bis die Kante oben liegt. Jetzt zeigt Weiß nach oben."] },
+  { tag:'Fall 2', mask:only(W_G), below:true, pre:DZ, demo:['F2'], t:["Die weiße Kante ist unten und Weiß zeigt nach unten?","Dreh diese Seite zweimal. Dann ist die Kante oben."] },
+  { tag:'Fall 3', mask:only(W_O), pre:DZ, demo:['F','R'], t:["Die Kante ist oben oder unten, aber Weiß zeigt zur Seite?","Dreh die Seite, auf der das Weiß ist, einmal. Jetzt steckt die Kante in der mittleren Reihe. Weiter wie bei Fall 1."] },
+  { tag:'Tipp', mask:'blume', pre:DZ, demo:S("U R"), t:["Ist oben an der Stelle schon ein Blatt? Pass auf, sonst schiebst du es wieder weg!","Dreh zuerst oben, bis dort ein freier Platz ist. Dann erst die Kante hochdrehen."] },
+  { tag:'Beispiel', mask:'blume', pre:DZ, demo:S("R L F2 U R2"), t:["Hier siehst du alle vier Kanten nacheinander.","Mach es bei dir Kante für Kante: Kante suchen, Fall anschauen, hochdrehen."] }
  ]},
  { name:"Das weiße Kreuz", sub:"Weiß kommt nach unten", cards:[
-  { mask:'blume', below:true, t:["Jetzt kommt das Weiß nach unten.","Dein Ziel: ein weißes Kreuz. Die Farben an der Seite passen zu den Mitten."] },
-  { mask:'blume', demo:S("U F2 y U F2 y F2 y U F2"), t:["Schau ein Blatt an. Dreh oben, bis seine Seitenfarbe zur Mitte passt.","Dann dreh diese Seite zweimal. Mach das mit allen vier Blättern."] }
+  { tag:'Ziel', mask:'blume', below:true, t:["Jetzt kommt das Weiß nach unten.","Dein Ziel: ein weißes Kreuz. Die Farben an der Seite passen zu den Mitten."] },
+  { tag:'Suchen', mask:'blume', setup:DZ.concat(['U']), t:["Jedes Blatt hat an der Seite eine zweite Farbe. Such dir ein Blatt aus und schau auf diese Farbe.","Direkt darunter ist eine Mitte. Haben beide die gleiche Farbe?"] },
+  { tag:'So geht es', mask:only(W_G), demo:S("U F2"), t:["Dreh oben, bis die Seitenfarbe des Blattes über der gleichen Mitte steht. Hier: Grün über Grün.","Dann dreh diese Seite zweimal. Das Blatt ist jetzt unten."] },
+  { tag:'Beispiel', mask:'blume', demo:S("U F2 y U F2 y F2 y U F2"), t:["Mach das mit allen vier Blättern.","Dreh dazwischen den ganzen Würfel, damit das nächste Blatt vorne ist."] },
+  { tag:'Prüfen', mask:'blume', below:true, t:["Schau nach: Unten ist ein weißes Kreuz. An jeder Seite passt die Kante zur Mitte.","Passt eine nicht? Dreh ihre Seite zweimal zurück und mach es nochmal."] }
  ]},
  { name:"Weiße Ecken", sub:"Der Zauberspruch", cards:[
-  { mask:'ecken', below:true, t:["Dein Ziel: Die ganze weiße Seite ist fertig."] },
-  { mask:'ecken', demo:['U'].concat(S(SPELL)), t:["Such oben eine Ecke mit Weiß. Dreh oben, bis sie zwischen ihren zwei anderen Farben steht. Halte sie vorne rechts.","Jetzt der Zauberspruch: rechts hoch, oben nach links, rechts runter, oben nach rechts."] },
-  { mask:'ecken', g:[[S(SPELL),3]], t:["Sitzt die Ecke noch nicht richtig?","Dann mach den Zauberspruch nochmal. Und nochmal, bis sie passt."] },
-  { mask:'ecken', setup:rep(SPELL,2), demo:S(SPELL), t:["Steckt eine weiße Ecke unten falsch? Halte sie vorne rechts.","Ein Zauberspruch holt sie nach oben."] }
+  { tag:'Ziel', mask:'ecken', below:true, t:["Dein Ziel: Die ganze weiße Seite ist fertig. Auch die untere Reihe passt rundherum zu den Mitten."] },
+  { tag:'Suchen', mask:only(C_WGO), setup:inv(S(SPELL)).concat(['U']), t:["Such oben eine Ecke mit Weiß. Sie hat drei Farben: Weiß und zwei andere.","Merk dir die zwei anderen Farben. Hier sind es Grün und Orange."] },
+  { tag:'Hinbringen', mask:only(C_WGO), pre:inv(S(SPELL)), demo:["U'"], t:["Die Ecke gehört zwischen die grüne und die orange Mitte. Dreh oben, bis sie genau zwischen diesen beiden Mitten steht.","Dann dreh den ganzen Würfel, bis die Ecke vorne rechts oben ist."] },
+  { tag:'Zugfolge', mask:'ecken', demo:S(SPELL), t:["Jetzt der Zauberspruch: rechts hoch, oben nach links, rechts runter, oben nach rechts.","Schau nach: Sitzt die Ecke unten und zeigt Weiß nach unten? Dann ist sie fertig."] },
+  { tag:'Zugfolge', mask:'ecken', g:[[S(SPELL),3]], t:["Sitzt die Ecke noch nicht richtig?","Dann mach den Zauberspruch nochmal. Und nochmal, bis sie passt. Höchstens fünfmal."] },
+  { tag:'Tipp', mask:'ecken', setup:rep(SPELL,2), demo:S(SPELL), t:["Steckt eine weiße Ecke unten, aber falsch? Halte sie vorne rechts unten.","Ein Zauberspruch holt sie nach oben. Dann bringst du sie an ihren richtigen Platz."] },
+  { tag:'Prüfen', mask:'ecken', below:true, t:["Mach das mit allen vier weißen Ecken.","Schau nach: Die weiße Seite ist fertig. Die untere Reihe hat rundherum die Farbe ihrer Mitte."] }
  ]},
  { name:"Die Mitte", sub:"Die zweite Reihe", cards:[
-  { mask:'mitte', t:["Dein Ziel: Die zwei unteren Reihen sind fertig."] },
-  { mask:'mitte', demo:A_R, t:["Such oben eine Kante ohne Gelb. Dreh oben, bis ihre vordere Farbe zur Mitte passt.","Passt die obere Farbe zur rechten Mitte? Dann geht die Kante nach rechts."] },
-  { mask:'mitte', demo:A_L, t:["Passt die obere Farbe zur linken Mitte?","Dann geht die Kante nach links."] },
-  { mask:'mitte', setup:A_R.concat(['U2'],A_R), demo:A_R, t:["Steckt eine Kante in der Mitte falsch? Halte sie vorne rechts.","Mach die Zugfolge für rechts. Dann ist sie wieder oben."] }
+  { tag:'Ziel', mask:'mitte', t:["Dein Ziel: Die zwei unteren Reihen sind fertig."] },
+  { tag:'Suchen', mask:only(E_GO), setup:inv(['U'].concat(A_R)), t:["Such oben eine Kante ohne Gelb. Sie hat zwei Farben. Hier sind es Grün und Orange.","Kanten mit Gelb bleiben oben. Die brauchst du jetzt nicht."] },
+  { tag:'Hinbringen', mask:only(E_GO), pre:inv(A_R), demo:['U'], t:["Schau auf die Farbe an der Seite der Kante, nicht auf die Farbe oben.","Dreh oben, bis sie über der gleichen Mitte steht. Hier: Grün über Grün. Dreh den Würfel so, dass sie vorne ist."] },
+  { tag:'Zugfolge', mask:'mitte', demo:A_R, t:["Jetzt schau auf die obere Farbe der Kante. Hier ist sie Orange, und die orange Mitte ist rechts.","Also muss die Kante nach rechts. Das geht so."] },
+  { tag:'Zugfolge', mask:'mitte', demo:A_L, t:["Ist die Mitte mit der oberen Farbe links?","Dann muss die Kante nach links. Das geht so."] },
+  { tag:'Tipp', mask:'mitte', setup:A_R.concat(['U2'],A_R), demo:A_R, t:["Steckt eine Kante in der mittleren Reihe, aber falsch herum? Halte sie vorne rechts.","Mach die Zugfolge für rechts. Dann ist sie wieder oben und du kannst sie richtig einsetzen."] },
+  { tag:'Prüfen', mask:'mitte', t:["Mach das mit allen vier Kanten der mittleren Reihe.","Schau nach: Die zwei unteren Reihen sind rundherum fertig."] }
  ]},
  { name:"Das gelbe Kreuz", sub:"Punkt, Winkel, Strich", cards:[
-  { mask:'kreuz', kind:'shapes', setup:inv(SU.concat(A7,S8)), t:["Schau oben nur auf die gelben Kanten.","Siehst du einen Punkt, einen Winkel, einen Strich oder schon das Kreuz?"] },
-  { mask:'kreuz', pre:inv(SU.concat(A7,S8)), demo:A5, t:["Strich: Halte ihn quer.","Dann: vorne drehen, Zauberspruch, vorne zurück."] },
-  { mask:'kreuz', pre:inv(SU.concat(A7,S8)), demo:A5.concat(A5), t:["Winkel: Halte ihn hinten links. Mach die Zugfolge.","Jetzt hast du einen Strich. Dann noch einmal!"] },
-  { mask:'kreuz', pre:inv(SU.concat(A7,S8)), demo:A5.concat(['U2'],A5,A5), t:["Punkt: Mach die Zugfolge einmal. Dann hast du einen Winkel.","Dreh ihn nach hinten links und mach weiter."] }
+  { tag:'Suchen', mask:'kreuz', kind:'shapes', setup:LL, t:["Schau oben nur auf die gelben Kanten. Die Ecken sind jetzt egal.","Siehst du einen Punkt, einen Winkel, einen Strich oder schon das Kreuz?"] },
+  { tag:'Zugfolge', mask:'kreuz', pre:LL, demo:A5, t:["Strich: Dreh den Würfel, bis der Strich quer liegt, von links nach rechts.","Dann: vorne drehen, Zauberspruch, vorne zurück."] },
+  { tag:'Zugfolge', mask:'kreuz', pre:LL, demo:A5.concat(A5), t:["Winkel: Dreh den Würfel, bis der Winkel hinten links ist. Mach die Zugfolge.","Jetzt hast du einen Strich. Dann noch einmal!"] },
+  { tag:'Zugfolge', mask:'kreuz', pre:LL, demo:A5.concat(['U2'],A5,A5), t:["Punkt: Mach die Zugfolge einmal. Dann hast du einen Winkel.","Dreh ihn nach hinten links und mach weiter."] },
+  { tag:'Prüfen', mask:'kreuz', setup:LL, t:["Schau nach: Oben ist ein gelbes Kreuz.","Die gelben Ecken dürfen noch falsch sein."] }
  ]},
  { name:"Gelbe Kanten", sub:"Die Seiten passen", cards:[
-  { mask:'kreuz', setup:inv(A7.concat(S8)), t:["Dein Ziel: Die gelben Kanten passen auch an der Seite zu ihren Mitten.","Passen schon alle vier? Dann weiter zum nächsten Level."] },
-  { mask:'kreuz', pre:inv(A7.concat(S8)), demo:SU, t:["Dreh oben, bis zwei Kanten zu ihren Mitten passen. Halte die beiden hinten und rechts.","Dann diese Zugfolge."] },
-  { mask:'kreuz', setup:inv(A7.concat(S8)), t:["Passen nur zwei Kanten, die sich gegenüber liegen?","Mach die Zugfolge einmal. Dann schau neu."] }
+  { tag:'Ziel', mask:'kreuz', setup:LL7, t:["Dein Ziel: Die gelben Kanten passen auch an der Seite zu ihren Mitten."] },
+  { tag:'Suchen', mask:'kreuz', setup:LL, t:["Schau auf die Seitenfarbe jeder gelben Kante. Passt sie zur Mitte darunter?","Dreh oben Stück für Stück und zähl jedes Mal: Wie viele Kanten passen? Hör auf, wenn zwei oder alle vier passen."] },
+  { tag:'Zugfolge', mask:'kreuz', pre:LL7, demo:SU, t:["Zwei passen und liegen nebeneinander? Dreh den ganzen Würfel, bis die beiden hinten und rechts sind.","Dann diese Zugfolge."] },
+  { tag:'Tipp', mask:'kreuz', setup:LL7, t:["Die zwei passenden Kanten liegen sich gegenüber?","Mach die Zugfolge einmal. Dann dreh oben und zähl neu."] },
+  { tag:'Prüfen', mask:'kreuz', setup:LL7, t:["Passen alle vier Kanten zu ihren Mitten? Dann weiter zum nächsten Level."] }
  ]},
  { name:"Gelbe Ecken finden", sub:"Jede Ecke an ihren Platz", cards:[
-  { setup:inv(A7.concat(S8)), t:["Such eine gelbe Ecke am richtigen Platz. Ihre drei Farben passen zu den drei Mitten daneben.","Sie darf verdreht sein."] },
-  { pre:inv(S8), demo:A7, t:["Halte diese Ecke vorne rechts. Mach die Zugfolge.","Sind noch nicht alle Ecken am Platz? Dann nochmal."] },
-  { setup:inv(S8), t:["Keine Ecke am richtigen Platz?","Mach die Zugfolge einmal. Dann findest du eine."] }
+  { tag:'Suchen', mask:only(C_YGO), setup:LL7, t:["Schau dir eine gelbe Ecke an. Sie hat drei Farben. Hier: Gelb, Grün und Orange.","Sitzt sie zwischen der grünen und der orangen Mitte? Dann ist sie am richtigen Platz. Sie darf verdreht sein."] },
+  { tag:'Suchen', setup:LL7, t:["Prüfe so alle vier gelben Ecken.","Merk dir eine Ecke, die am richtigen Platz ist. Dreh den ganzen Würfel, bis sie vorne rechts oben ist."] },
+  { tag:'Zugfolge', pre:inv(S8), demo:A7, t:["Mach die Zugfolge. Die Ecke vorne rechts bleibt, die anderen drei tauschen die Plätze.","Sind noch nicht alle Ecken am Platz? Dann nochmal."] },
+  { tag:'Tipp', setup:inv(S8), t:["Keine Ecke am richtigen Platz?","Mach die Zugfolge einmal. Dann findest du eine."] },
+  { tag:'Prüfen', setup:inv(S8), t:["Schau nach: Jede gelbe Ecke sitzt zwischen ihren Farben.","Manche sind noch verdreht. Das kommt im letzten Level."] }
  ]},
  { name:"Gelbe Ecken drehen", sub:"Der letzte Schritt", cards:[
-  { setup:inv(S8), t:["Letzter Schritt! Halte eine Ecke vorne rechts, bei der Gelb nicht oben ist."] },
-  { pre:inv(S8b), g:[[S(DOWN),2]], t:["Rechts runter, unten nach links, rechts hoch, unten nach rechts. Wiederhole das, bis Gelb oben ist.","Der Würfel sieht jetzt durcheinander aus. Keine Angst, das gehört so!"] },
-  { g:[[['U'],1],[S(DOWN),4],[["U'"],1]], t:["Ganz wichtig: Jetzt nur oben drehen, bis die nächste falsche Ecke vorne rechts ist. Nicht den ganzen Würfel drehen!","Dann wieder die Zugfolge. Am Ende oben drehen. Fertig!"] }
+  { tag:'Suchen', setup:inv(S8), t:["Letzter Schritt! Alle Ecken sind am Platz, aber manche sind verdreht.","Dreh den ganzen Würfel, bis vorne rechts oben eine Ecke ist, bei der Gelb nicht nach oben zeigt."] },
+  { tag:'Zugfolge', pre:inv(S8b), g:[[S(DOWN),2]], t:["Rechts runter, unten nach links, rechts hoch, unten nach rechts. Wiederhole das, bis bei dieser Ecke Gelb oben ist.","Der Würfel sieht jetzt durcheinander aus. Keine Angst, das gehört so!"] },
+  { tag:'Zugfolge', g:[[['U'],1],[S(DOWN),4],[["U'"],1]], t:["Ganz wichtig: Jetzt nur oben drehen, bis die nächste verdrehte Ecke vorne rechts ist. Nicht den ganzen Würfel drehen!","Dann wieder die Zugfolge, bis Gelb oben ist. Am Ende oben drehen. Fertig!"] }
  ]}
 ];
 MASK.mitten = h => zeros(h)===2;
@@ -312,7 +337,7 @@ const TILE=['w','y','o','g','b','r','y','o','g'];
 function drawHome(){
   $('levels').innerHTML = LEVELS.map((l,i)=>`<button class="lv ${done.includes(i)?'done':''}" data-i="${i}"><span class="num" style="background:var(--${TILE[i]});color:${'bgr'.includes(TILE[i])?'#fff':'var(--ink)'}">${i||'★'}</span><span class="txt"><b>${l.name}</b><small>${l.sub}</small></span><span class="star" aria-label="${done.includes(i)?'geschafft':'noch offen'}">⭐</span></button>`).join('');
 }
-function show(id){ ['home','lesson','play'].forEach(s=>$(s).hidden = s!==id); window.scrollTo(0,0); try{speechSynthesis.cancel();}catch(e){} }
+function show(id){ ['home','lesson','play'].forEach(s=>$(s).hidden = s!==id); window.scrollTo(0,0); if(typeof quiet==='function') quiet(); }
 $('levels').addEventListener('click',e=>{ const b=e.target.closest('.lv'); if(b) openLevel(+b.dataset.i); });
 
 const vL=new View($('stageL')), vP=new View($('stageP'));
@@ -320,16 +345,17 @@ let lv=0, cd=0, pos=0, playing=false, busy=false, gen=0, slow=false, demo=[];
 LEVELS.forEach(l=>l.cards.forEach(c=>{ if(c.g) c.demo=[].concat(...c.g.map(([s,n])=>[].concat(...Array(n).fill(s)))); else if(c.demo) c.g=[[c.demo,1]]; }));
 let map=[];
 function startState(c){
-  const cu=newCube(MASK[c.mask||'alles']);
+  const cu=newCube(typeof c.mask==='function' ? c.mask : MASK[c.mask||'alles']);
   return applySeq(cu, c.setup || (c.pre||[]).concat(inv(c.demo||[])));
 }
 function openLevel(i){ lv=i; show('lesson'); showCard(0); }
 function showCard(j){
-  gen++; playing=false; busy=false; cd=j; pos=0;
+  gen++; playing=false; busy=false; cd=j; pos=0; quiet();
   const L=LEVELS[lv], c=L.cards[j]; demo=c.demo||[];
   $('lTitle').textContent=(lv?('Level '+lv+': '):'')+L.name;
   $('dots').innerHTML=L.cards.map((_,k)=>`<i class="${k===j?'on':''}"></i>`).join('');
-  let html=c.t.map(p=>`<p>${p}</p>`).join('');
+  let html=`<span class="tag">${c.tag||''}</span>`+c.t.map(p=>`<p>${p}</p>`).join('');
+  $('exBadge').hidden=!demo.length;
   if(c.kind==='shapes') html+=`<div class="shapes">${[['Punkt','000010000'],['Winkel','010110000'],['Strich','000111000'],['Kreuz','010111010']].map(([n,b])=>`<span class="shape"><div>${[...b].map(v=>`<i class="${v==='1'?'y':''}"></i>`).join('')}</div>${n}</span>`).join('')}</div>`;
   $('text').innerHTML=html;
   vL.set(startState(c)); vL.look(c.below);
@@ -382,8 +408,12 @@ $('nextBtn').onclick=()=>{
 $('winBtn').onclick=()=>{ $('win').hidden=true; drawHome(); if(lv<LEVELS.length-1) openLevel(lv+1); else show('home'); };
 $('backL').onclick=()=>{ gen++; playing=false; drawHome(); show('home'); };
 $('backP').onclick=()=>show('home');
-if(!('speechSynthesis' in window)) $('say').hidden=true;
-$('say').onclick=()=>{ try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(LEVELS[lv].cards[cd].t.join(' ')); u.lang='de-DE'; u.rate=.88; speechSynthesis.speak(u); }catch(e){} };
+let clip=null;
+function bestVoice(){ try{ const v=speechSynthesis.getVoices().filter(v=>/^de/i.test(v.lang)); const sc=v=>(/natural|neural|online|premium|enhanced|verbessert/i.test(v.name)?4:0)+(/google/i.test(v.name)?2:0)+(v.lang==='de-DE'?1:0); return v.sort((a,b)=>sc(b)-sc(a))[0]||null; }catch(e){ return null; } }
+function speak(){ try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(LEVELS[lv].cards[cd].t.join(' ')); const v=bestVoice(); if(v) u.voice=v; u.lang='de-DE'; u.rate=.9; speechSynthesis.speak(u); }catch(e){} }
+function quiet(){ try{ if(clip){ clip.pause(); clip=null; } speechSynthesis.cancel(); }catch(e){} }
+$('say').onclick=()=>{ quiet(); let fell=false; const fb=()=>{ if(!fell){ fell=true; speak(); } };
+  try{ clip=new Audio(`audio/${lv}-${cd}.mp3`); clip.onerror=fb; const p=clip.play(); if(p&&p.catch) p.catch(fb); }catch(e){ fb(); } };
 
 // Spielwürfel
 const PAD=["R","R'","L","L'","U","U'","D","D'","F","F'","y","y'"];
